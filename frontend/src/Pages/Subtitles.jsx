@@ -278,7 +278,7 @@ const Subtitles = () => {
         className={`box-content d-flex cursor-pointer ${userSelectedSlideId === slide.ID ? "activeSlide" : ""}`}
       >
         <div className={"outline" + (userSelectedSlideId  === slide.ID ? " active" : "")}></div>
-        {searchAll && <div className="source-path text-truncate" style={{ zIndex: 2, top: 0 }}>{slide.slide_source_path}</div>}
+        {searchAll && <div className="source-path text-truncate" style={{ zIndex: 2, top: 0, right: 40 }}>{slide.slide_source_path}</div>}
         <Slide
           content={slide.slide}
           isLtr={slide.left_to_right}
