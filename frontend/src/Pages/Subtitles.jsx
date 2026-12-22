@@ -93,11 +93,12 @@ const Subtitles = () => {
     const targetSlideObj = targetSlide || slides.find((key) => key?.order_number === newSelectedSlideOrderNum);
     if (targetSlideObj) {
       setSearchSlide("");
-      dispatch(updateSettingsInternal({ selected_slide_id: targetSlideObj.ID, selected_file_uid: targetSlideObj.file_uid }));
+      const selected = { selected_slide_id: targetSlideObj.ID, selected_file_uid: targetSlideObj.file_uid };
+      dispatch(updateSettingsInternal(selected));
       publishSubtitle(targetSlideObj, mqttMessages, channel, language, subtitlesDisplayMode);
       Promise.all([
         dispatch(setMqttSelectedSlide(targetSlideObj)),
-        dispatch(updateMergedUserSettings({ selected_slide_id: targetSlideObj.ID, selected_file_uid: targetSlideObj.file_uid })),
+        dispatch(updateMergedUserSettings(selected)),
         dispatch(UpdateBookmarks({
           bookmarks: [{
             file_uid: targetSlideObj.file_uid,
@@ -277,7 +278,7 @@ const Subtitles = () => {
         className={`box-content d-flex cursor-pointer ${userSelectedSlideId === slide.ID ? "activeSlide" : ""}`}
       >
         <div className={"outline" + (userSelectedSlideId  === slide.ID ? " active" : "")}></div>
-        {searchAll && <div className="source-path text-truncate">{slide.slide_source_path}</div>}
+        {searchAll && <div className="source-path text-truncate" style={{ zIndex: 2, top: 0 }}>{slide.slide_source_path}</div>}
         <Slide
           content={slide.slide}
           isLtr={slide.left_to_right}
