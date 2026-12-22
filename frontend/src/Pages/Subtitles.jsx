@@ -24,7 +24,7 @@ import {
   setMqttSelectedSlide,
 } from "../Redux/MQTT/mqttSlice";
 import { Virtuoso } from 'react-virtuoso';
-import { updateMergedUserSettings } from "../Redux/UserSettingsSlice";
+import { updateMergedUserSettings, updateSettingsInternal } from "../Redux/UserSettingsSlice";
 import { Slide } from "../Components/Slide";
 import { Edit } from "../Components/Edit";
 
@@ -48,8 +48,8 @@ const Subtitles = () => {
 	// Content-stable identity: bookmark refetches return new arrays with equal content.
 	const bookmarks = useDeepMemo(rawBookmarks);
   // "All bookmarks" search: hits from every bookmarked file.
-  const bookmarkFilesKey = bookmarks.map((bookmark) => bookmark.file_uid).sort().join(",");
   const searchAll = allBookmarks && searchSlide.length >= 2 && bookmarks.length > 0;
+  const bookmarkFilesKey = searchAll ? bookmarks.map((bookmark) => bookmark.file_uid).sort().join(",") : "";
 
   const {
     // Selected slide and file from bookmarks.
@@ -93,6 +93,7 @@ const Subtitles = () => {
     const targetSlideObj = targetSlide || slides.find((key) => key?.order_number === newSelectedSlideOrderNum);
     if (targetSlideObj) {
       setSearchSlide("");
+      dispatch(updateSettingsInternal({ selected_slide_id: targetSlideObj.ID, selected_file_uid: targetSlideObj.file_uid }));
       publishSubtitle(targetSlideObj, mqttMessages, channel, language, subtitlesDisplayMode);
       Promise.all([
         dispatch(setMqttSelectedSlide(targetSlideObj)),
@@ -204,7 +205,7 @@ const Subtitles = () => {
   const listSlides = useMemo(() => {
     if (!searchAll) return slides;
     const rank = Object.fromEntries(bookmarks.map((bookmark, i) => [bookmark.file_uid, i]));
-    return [...slides].sort((a, b) => rank[a.file_uid] - rank[b.file_uid] || a.order_number - b.order_number);
+    return slides.filter((slide) => slide.file_uid in rank).sort((a, b) => rank[a.file_uid] - rank[b.file_uid]);
   }, [slides, searchAll, bookmarks]);
 
   // Dragging reorders locally; the single backend call happens on drop.
