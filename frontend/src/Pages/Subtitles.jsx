@@ -291,7 +291,7 @@ const Subtitles = () => {
             ? slide?.languages[+index % slide?.languages.length]
             : slide?.languages[0]
         } ${+slide.order_number + 1}`}</span>
-        {!searchAll && <IconButton
+        {slide.file_uid === userSelectedFileUID && <IconButton
           className="edit-slide-button"
           onClick={(event) => {
             event.stopPropagation();
@@ -335,6 +335,7 @@ const Subtitles = () => {
                 <input
                   type="checkbox"
                   className="me-1"
+                  style={{ width: "auto", padding: 0 }}
                   checked={allBookmarks}
                   disabled={!bookmarks.length}
                   onChange={(e) => setAllBookmarks(e.target.checked)}
