@@ -48,7 +48,7 @@ const Subtitles = () => {
 	// Content-stable identity: bookmark refetches return new arrays with equal content.
 	const bookmarks = useDeepMemo(rawBookmarks);
   // "All bookmarks" search: hits from every bookmarked file.
-  const searchAll = allBookmarks && searchSlide.length >= 2 && bookmarks.length > 0;
+  const searchAll = allBookmarks && searchSlide && bookmarks.length > 0;
   const bookmarkFilesKey = searchAll ? bookmarks.map((bookmark) => bookmark.file_uid).sort().join(",") : "";
 
   const {
