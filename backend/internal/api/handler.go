@@ -339,8 +339,10 @@ func (h *Handler) GetSlides(ctx *gin.Context) {
 	if len(sourceUid) > 0 {
 		query = query.Where("files.source_uid = ?", sourceUid)
 	}
-	if len(fileUid) > 0 {
-		query = query.Where("files.file_uid = ?", fileUid)
+	// file_uid may repeat: search several files (e.g. all bookmarked files).
+	fileUids := ctx.QueryArray("file_uid")
+	if len(fileUids) > 0 {
+		query = query.Where("files.file_uid IN ?", fileUids)
 	}
 	if hidden != "true" {
 		query = query.Where("slides.hidden = FALSE")
@@ -356,10 +358,13 @@ func (h *Handler) GetSlides(ctx *gin.Context) {
 	}
 
 	if len(keyword) > 0 {
-		if ctx.FullPath() == "/api/v1/file_slide" {
-			query = query.Where("slides.slide ILIKE ?", "%"+keyword+"%")
+		// Match % _ \ literally (\ is ILIKE's default escape).
+		pattern := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(keyword) + "%"
+		if len(fileUids) > 0 {
+			// Files are given (Subtitles page): match slide text only, never the file name.
+			query = query.Where("slides.slide ILIKE ?", pattern)
 		} else {
-			query = query.Where("(slides.slide ILIKE ? OR source_paths.path ILIKE ?)", "%"+keyword+"%", "%"+keyword+"%")
+			query = query.Where("(slides.slide ILIKE ? OR source_paths.path ILIKE ?)", pattern, pattern)
 		}
 	}
 

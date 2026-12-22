@@ -29,6 +29,7 @@ export const GetSlides = createAsyncThunk(
         slide_type,
         ...offsetParams,
       },
+      paramsSerializer: { indexes: null }, // file_uid=a&file_uid=b
     });
     const data = response.data.data;
     // Karaoke slides have no languages server-side (the backend returns plain

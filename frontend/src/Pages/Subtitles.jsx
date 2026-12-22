@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { DndProvider } from "react-dnd";
 import { HTML5Backend } from "react-dnd-html5-backend";
@@ -39,6 +39,7 @@ const Subtitles = () => {
 
   const [editSlideId, setEditSlideId] = useState("");
   const [searchSlide, setSearchSlide] = useState("");
+  const [allBookmarks, setAllBookmarks] = useState(false);
   const [showGreenToasts, setShowGreenToasts] = useState(false);
   const { slides } = useSelector((state) => state.slides);
   const maxSlideIndex = slides.length ? slides[slides.length - 1].order_number : 0;
@@ -46,6 +47,9 @@ const Subtitles = () => {
 	const { bookmarks: rawBookmarks, presets: bookmarkPresets, activePreset } = useSelector((state) => state.bookmarks);
 	// Content-stable identity: bookmark refetches return new arrays with equal content.
 	const bookmarks = useDeepMemo(rawBookmarks);
+  // "All bookmarks" search: hits from every bookmarked file.
+  const bookmarkFilesKey = bookmarks.map((bookmark) => bookmark.file_uid).sort().join(",");
+  const searchAll = allBookmarks && searchSlide.length >= 2 && bookmarks.length > 0;
 
   const {
     // Selected slide and file from bookmarks.
@@ -73,7 +77,8 @@ const Subtitles = () => {
 
   // Immidiate gate keeper to block parallel updates.
   const canUpdateSelectedSlide = useRef(true);
-  const updateSelectedSlide = useCallback((newSelectedSlideOrderNum) => {
+  // targetSlide: a slide object, e.g. a hit from another bookmarked file (order numbers repeat across files).
+  const updateSelectedSlide = useCallback((newSelectedSlideOrderNum, targetSlide) => {
     if (!canUpdateSelectedSlide.current) {
       return;
     }
@@ -85,13 +90,13 @@ const Subtitles = () => {
       newSelectedSlideOrderNum = maxSlideIndex;
     }
 
-    const targetSlideObj = slides.find((key) => key?.order_number === newSelectedSlideOrderNum);
+    const targetSlideObj = targetSlide || slides.find((key) => key?.order_number === newSelectedSlideOrderNum);
     if (targetSlideObj) {
       setSearchSlide("");
       publishSubtitle(targetSlideObj, mqttMessages, channel, language, subtitlesDisplayMode);
       Promise.all([
         dispatch(setMqttSelectedSlide(targetSlideObj)),
-        dispatch(updateMergedUserSettings({ selected_slide_id: targetSlideObj.ID })),
+        dispatch(updateMergedUserSettings({ selected_slide_id: targetSlideObj.ID, selected_file_uid: targetSlideObj.file_uid })),
         dispatch(UpdateBookmarks({
           bookmarks: [{
             file_uid: targetSlideObj.file_uid,
@@ -116,7 +121,7 @@ const Subtitles = () => {
   };
 
   const handleKeyPress = useCallback( (event) => {
-    if (editSlideId || !slides || slides.length === 0) {
+    if (editSlideId || searchAll || !slides || slides.length === 0) {
       return;
     }
 
@@ -150,7 +155,7 @@ const Subtitles = () => {
         updateSelectedSlide(newSlide.order_number, newSlide);
       }
     }
-  }, [slides, editSlideId, updateSelectedSlide, selectedUserSubtitleSlide]);
+  }, [slides, editSlideId, searchAll, updateSelectedSlide, selectedUserSubtitleSlide]);
 
   useEffect(() => {
     // add event listener when the component mounts
@@ -180,20 +185,27 @@ const Subtitles = () => {
     bookmarks.some((bookmark) => bookmark.file_uid === userSelectedFileUID);
   useEffect(() => {
     if (!editSlideId) {
-      if (selectedFileBookmarked) {
-        dispatch(GetSlides({
-          file_uid: userSelectedFileUID,
+      if (searchAll || selectedFileBookmarked) {
+        const request = dispatch(GetSlides({
+          file_uid: searchAll ? bookmarkFilesKey.split(",") : userSelectedFileUID,
           keyword: searchSlide,
           reset: true,
           all: true,
           language,
           channel,
         }));
+        return () => request.abort(); // The newest search wins.
       } else {
         dispatch(clearSlices());
       }
     }
-  }, [language, channel, editSlideId, searchSlide, userSelectedFileUID, dispatch, selectedFileBookmarked]);
+  }, [language, channel, editSlideId, searchSlide, userSelectedFileUID, dispatch, selectedFileBookmarked, searchAll, bookmarkFilesKey]);
+  // Hits in the order of the bookmarks list.
+  const listSlides = useMemo(() => {
+    if (!searchAll) return slides;
+    const order = bookmarks.map((bookmark) => bookmark.file_uid);
+    return [...slides].sort((a, b) => order.indexOf(a.file_uid) - order.indexOf(b.file_uid) || a.order_number - b.order_number);
+  }, [slides, searchAll, bookmarks]);
 
   // Dragging reorders locally; the single backend call happens on drop.
   const moveCard = (fromIndex, toIndex) => dispatch(moveBookmark({ from: fromIndex, to: toIndex }));
@@ -241,7 +253,7 @@ const Subtitles = () => {
   }
 
   useEffect(() => {
-    const index = slides.findIndex((item) => item.ID === userSelectedSlideId);
+    const index = listSlides.findIndex((item) => item.ID === userSelectedSlideId);
     if (index > -1) {
       setTimeout(() => {
         virtualRef.current?.scrollToIndex({
@@ -251,19 +263,20 @@ const Subtitles = () => {
         });
       }, 300);
     }
-  }, [slides, userSelectedSlideId]);
+  }, [listSlides, userSelectedSlideId]);
 
   const Row = (index) => {
-    const slide = slides[index];
+    const slide = listSlides[index];
     return (
       <div
         key={`slide_${slide.ID}`}
         id={`slide_${slide.ID}`}
         source-uid={slide.source_uid}
-        onClick={() => updateSelectedSlide(slide.order_number)}
+        onClick={() => updateSelectedSlide(slide.order_number, slide)}
         className={`box-content d-flex cursor-pointer ${userSelectedSlideId === slide.ID ? "activeSlide" : ""}`}
       >
         <div className={"outline" + (userSelectedSlideId  === slide.ID ? " active" : "")}></div>
+        {searchAll && <div className="source-path text-truncate">{slide.slide_source_path}</div>}
         <Slide
           content={slide.slide}
           isLtr={slide.left_to_right}
@@ -316,6 +329,16 @@ const Subtitles = () => {
 						<Search 
               search={searchSlide}
               searchChanged={setSearchSlide} />
+            <label className="d-flex align-items-center text-nowrap" title="Search the slides of all bookmarks">
+              <input
+                type="checkbox"
+                className="me-1"
+                checked={allBookmarks}
+                disabled={!bookmarks.length}
+                onChange={(e) => setAllBookmarks(e.target.checked)}
+              />
+              All bookmarks
+            </label>
             <div
               className="btn-group"
               role="group"
@@ -434,11 +457,11 @@ const Subtitles = () => {
                   id="bookContentCont"
                   className="slides-set overflow-y-auto"
                 >
-                  {slides.length > 0 && (
+                  {listSlides.length > 0 && (
                     <div className="subtitles-virtual-slide">
                       <Virtuoso
                         ref={virtualRef}
-                        totalCount={slides.length}
+                        totalCount={listSlides.length}
                         itemContent={Row}
                       />
                     </div>
@@ -447,7 +470,7 @@ const Subtitles = () => {
               </div>
             </div>
           </div>
-          <div className="d-flex justify-content-center align-items-center mt-2 paginationStyle">
+          {!searchAll && <div className="d-flex justify-content-center align-items-center mt-2 paginationStyle">
             <i
               className={`bi bi-chevron-left me-1 cursor-pointer ${
                 selectedUserSubtitleSlide?.order_number <= 0
@@ -524,7 +547,7 @@ const Subtitles = () => {
                 }`}
               />
             </span>
-          </div>
+          </div>}
         </div>
 
         <div className="right-section">
