@@ -330,17 +330,18 @@ const Subtitles = () => {
           <div className="innerhead d-flex justify-content-between subtitle-header">
 						<Search 
               search={searchSlide}
-              searchChanged={setSearchSlide} />
-            <label className="d-flex align-items-center text-nowrap" title="Search in all bookmarks, not only the open file">
-              <input
-                type="checkbox"
-                className="me-1"
-                checked={allBookmarks}
-                disabled={!bookmarks.length}
-                onChange={(e) => setAllBookmarks(e.target.checked)}
-              />
-              <i className="bi bi-bookmarks" />
-            </label>
+              searchChanged={setSearchSlide}>
+              <label className="d-flex align-items-center text-nowrap" title="Search in all bookmarks, not only the open file">
+                <input
+                  type="checkbox"
+                  className="me-1"
+                  checked={allBookmarks}
+                  disabled={!bookmarks.length}
+                  onChange={(e) => setAllBookmarks(e.target.checked)}
+                />
+                <i className="bi bi-bookmarks" />
+              </label>
+            </Search>
             <div
               className="btn-group"
               role="group"
