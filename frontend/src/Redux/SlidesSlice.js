@@ -15,7 +15,7 @@ const LIMIT = 1000;
 
 export const GetSlides = createAsyncThunk(
   'slides/get',
-  async ({ reset = true, all = true, language, channel, keyword, file_uid, slide_type = undefined, limit = undefined, read_after_write = undefined }, { getState }) => {
+  async ({ reset = true, all = true, language, channel, keyword, file_uid, slide_type = undefined, limit = undefined, read_after_write = undefined }, { getState, signal }) => {
     console.log('GetSlides', reset, all, language, channel, keyword, file_uid, slide_type, limit, read_after_write);
     const { slides } = getState().slides;
     const offsetParams = all ? {} : { offset: reset ? 0 : slides.length, limit: limit || LIMIT };
@@ -30,6 +30,7 @@ export const GetSlides = createAsyncThunk(
         ...offsetParams,
       },
       paramsSerializer: { indexes: null }, // file_uid=a&file_uid=b
+      signal,
     });
     const data = response.data.data;
     // Karaoke slides have no languages server-side (the backend returns plain

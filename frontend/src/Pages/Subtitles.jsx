@@ -203,8 +203,8 @@ const Subtitles = () => {
   // Hits in the order of the bookmarks list.
   const listSlides = useMemo(() => {
     if (!searchAll) return slides;
-    const order = bookmarks.map((bookmark) => bookmark.file_uid);
-    return [...slides].sort((a, b) => order.indexOf(a.file_uid) - order.indexOf(b.file_uid) || a.order_number - b.order_number);
+    const rank = Object.fromEntries(bookmarks.map((bookmark, i) => [bookmark.file_uid, i]));
+    return [...slides].sort((a, b) => rank[a.file_uid] - rank[b.file_uid] || a.order_number - b.order_number);
   }, [slides, searchAll, bookmarks]);
 
   // Dragging reorders locally; the single backend call happens on drop.
@@ -289,7 +289,7 @@ const Subtitles = () => {
             ? slide?.languages[+index % slide?.languages.length]
             : slide?.languages[0]
         } ${+slide.order_number + 1}`}</span>
-        <IconButton
+        {!searchAll && <IconButton
           className="edit-slide-button"
           onClick={(event) => {
             event.stopPropagation();
@@ -297,7 +297,7 @@ const Subtitles = () => {
           }}
         >
           <EditIcon />
-        </IconButton>
+        </IconButton>}
       </div>
     );
   };
@@ -329,7 +329,7 @@ const Subtitles = () => {
 						<Search 
               search={searchSlide}
               searchChanged={setSearchSlide} />
-            <label className="d-flex align-items-center text-nowrap" title="Search the slides of all bookmarks">
+            <label className="d-flex align-items-center text-nowrap" title="Search in all bookmarks, not only the open file">
               <input
                 type="checkbox"
                 className="me-1"
@@ -337,7 +337,7 @@ const Subtitles = () => {
                 disabled={!bookmarks.length}
                 onChange={(e) => setAllBookmarks(e.target.checked)}
               />
-              All bookmarks
+              <i className="bi bi-bookmarks" />
             </label>
             <div
               className="btn-group"
