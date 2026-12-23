@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, useEffect, useState } from "react";
 import useDebounce from "../Services/useDebounce";
 
-export const Search = ({search, searchChanged}) => {
+export const Search = ({search, searchChanged, children}) => {
   const [localSearch, setLocalSearch] = useState(search);
   const debounceSearch = useDebounce(localSearch, 500 /*ms*/);
   const inputRef = useRef();
@@ -33,7 +33,7 @@ export const Search = ({search, searchChanged}) => {
 
   return (
     <>
-      <div className="form-group col-3 autoComplete">
+      <div className={"form-group col-3 autoComplete" + (children ? " d-flex align-items-center gap-1" : "")}>
 				<input
           ref={inputRef}
 					placeholder="Search"
@@ -42,6 +42,7 @@ export const Search = ({search, searchChanged}) => {
 					type="text"
 					className="form-control input"
 				/>
+        {children}
       </div>
     </>
   );

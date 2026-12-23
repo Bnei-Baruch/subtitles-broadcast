@@ -89,6 +89,12 @@ body {
   display: none;
 }
 
+/* MQTT logs button: sits at left 200px, outside the folded strip; put it under the icons instead */
+.side-menu.collapsed .show-mqtt-logs {
+  position: static !important;
+  text-align: center;
+}
+
 .top-header {
   position: -webkit-sticky;
   padding: 13px;
